@@ -1,0 +1,13 @@
+# Keep the published Composer dist to what a consumer runs. src/ is the code,
+# config/ ships because the Laravel provider reads config/nexus.php, and the
+# metadata files (LICENSE, README, CHANGELOG, composer.json) stay. Everything
+# below is development-only and is stripped from the dist tarball.
+/.gitattributes           export-ignore
+/.gitignore               export-ignore
+/.gitlab-ci.yml           export-ignore
+/.php-cs-fixer.dist.php    export-ignore
+/CLAUDE.md                export-ignore
+/phpstan.neon             export-ignore
+/phpunit.xml              export-ignore
+/sonar-project.properties export-ignore
+/tests                    export-ignore

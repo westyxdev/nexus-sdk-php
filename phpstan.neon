@@ -1,0 +1,17 @@
+parameters:
+    level: 10
+    paths:
+        - src
+        - tests
+        - config
+    excludePaths:
+        analyse:
+            # A published Laravel stub of env() reads. The real type boundary is
+            # NexusServiceProvider, which validates every value it reads
+            # (cfgString/cfgInt); the stub's idiomatic `(int) env()` casts are
+            # not worth un-idiomatic narrowing in a file consumers copy verbatim.
+            - config/nexus.php
+    # The tests are analysed like the source. A suite excluded from static
+    # analysis is where a spec quietly keeps asserting against a signature that
+    # no longer exists.
+    treatPhpDocTypesAsCertain: false
