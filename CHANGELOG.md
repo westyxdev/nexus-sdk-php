@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.21.1] - 2026-11-30
+
+### Changed
+
+- Repository moved to `https://github.com/westyxdev/nexus-sdk-php` and updated fallback SDK version metadata.
+
 ## [0.20.0] - 2026-11-27
 
 ### Added
