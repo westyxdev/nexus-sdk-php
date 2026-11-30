@@ -60,11 +60,6 @@ vendor/bin/phpstan analyse --memory-limit=1G         # static analysis, level 10
 vendor/bin/php-cs-fixer fix --dry-run --diff         # code style
 ```
 
-## Publishing
-
-A pushed semver tag publishes the package to the GitLab Composer registry and notifies Packagist,
-both taking the version from the tag. Committing to `main` releases nothing.
-
 ## License
 
 MIT
