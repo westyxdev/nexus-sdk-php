@@ -16,5 +16,4 @@ Tag-driven. Push a semver tag `vX.Y.Z` on a commit reachable from `origin/main`;
 
 ## Docs to update on release
 - The public docs (`public-documentation` repository, `sdks/php`) are the single source: the release's entry at the top of `version-history.mdx`, the latest release on `index.mdx`, the pinned version in `installation.mdx`, and every page whose behaviour changed
-- The wiki (`php.wiki`) is generated from them with that repository's `scripts/wiki_from_docs.py php`; never edit a generated page by hand
 - This repo's README "Latest release" line and `CHANGELOG.md`

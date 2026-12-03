@@ -6,8 +6,7 @@ follow the live stream instead. Built on PSR-18 and PSR-17, so it uses the HTTP 
 already has. A Laravel service provider and an OpenFeature provider ship inside the package.
 
 **Documentation: [docs.westyx.dev/sdks/php](https://docs.westyx.dev/sdks/php)** - start with
-[Installation](https://docs.westyx.dev/sdks/php/installation). The
-[wiki](https://github.com/westyxdev/nexus-sdk-php/wiki) carries the same pages.
+[Installation](https://docs.westyx.dev/sdks/php/installation).
 
 ## Package
 
