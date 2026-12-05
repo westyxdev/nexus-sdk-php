@@ -14,7 +14,7 @@ final class SdkVersion
     public const PACKAGE_NAME = 'westyx/nexus';
 
     /** Fallback version used when Composer metadata is unavailable or non-semver (e.g. dev branch). */
-    public const FALLBACK_VERSION = '0.21.1';
+    public const FALLBACK_VERSION = '0.22.0';
 
     private static ?string $cached = null;
 

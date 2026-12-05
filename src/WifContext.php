@@ -6,6 +6,7 @@ namespace WestyxNexus;
 
 use Psr\Log\LoggerInterface;
 use WestyxNexus\Exceptions\NexusException;
+use WestyxNexus\Http\AzureEntraTokenClient;
 use WestyxNexus\Http\MetadataClient;
 
 /**
@@ -21,6 +22,8 @@ final class WifContext
 
     private ?DevCredentials $resolvedDevCredentials = null;
 
+    private ?AzureEntraTokenClient $resolvedEntraTokenClient = null;
+
     /**
      * @param \Closure(): int $clock
      * @param int             $refreshWindow seconds; the client refreshes this far ahead of expiry,
@@ -35,9 +38,12 @@ final class WifContext
         ?MetadataClient $metadata = null,
         ?DevCredentials $devCredentials = null,
         private readonly ?AwsIamExchange $awsIamExchange = null,
+        ?AzureEntraTokenClient $entraTokenClient = null,
+        private readonly bool $allowLoopbackEntraHttp = false,
     ) {
         $this->resolvedMetadata = $metadata;
         $this->resolvedDevCredentials = $devCredentials;
+        $this->resolvedEntraTokenClient = $entraTokenClient;
     }
 
     /**
@@ -83,6 +89,16 @@ final class WifContext
     public function devCredentials(): DevCredentials
     {
         return $this->resolvedDevCredentials ??= new DevCredentials(null, $this->logger);
+    }
+
+    public function entraTokenClient(): AzureEntraTokenClient
+    {
+        return $this->resolvedEntraTokenClient ??= new AzureEntraTokenClient();
+    }
+
+    public function allowLoopbackEntraHttp(): bool
+    {
+        return $this->allowLoopbackEntraHttp;
     }
 
     /**

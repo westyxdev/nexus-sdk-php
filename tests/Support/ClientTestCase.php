@@ -11,6 +11,7 @@ use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\RequestInterface;
 use WestyxNexus\DevCredentials;
+use WestyxNexus\Http\AzureEntraTokenClient;
 use WestyxNexus\Http\MetadataClient;
 use WestyxNexus\NexusClient;
 use WestyxNexus\NexusConfig;
@@ -155,6 +156,8 @@ abstract class ClientTestCase extends TestCase
         ?int $now = null,
         int $refreshWindow = 60,
         string $audience = '',
+        ?AzureEntraTokenClient $entraTokenClient = null,
+        bool $allowLoopbackEntraHttp = false,
     ): WifContext {
         $at = $now ?? time();
 
@@ -165,6 +168,8 @@ abstract class ClientTestCase extends TestCase
             configuredAudience: $audience,
             metadata: $metadata ?? new FakeMetadataClient(),
             devCredentials: $devCredentials,
+            entraTokenClient: $entraTokenClient,
+            allowLoopbackEntraHttp: $allowLoopbackEntraHttp,
         );
     }
 }

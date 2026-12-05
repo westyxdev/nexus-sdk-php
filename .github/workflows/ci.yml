@@ -165,7 +165,7 @@ jobs:
               php /tmp/composer-setup.php --quiet --install-dir=/usr/local/bin --filename=composer
               rm -f /tmp/composer-setup.php
               ROOT_VERSION="${TAG_NAME#v}"
-              ROOT_VERSION="${ROOT_VERSION:-0.21.0}"
+              ROOT_VERSION="${ROOT_VERSION:-0.22.0}"
               composer config version "${ROOT_VERSION}"
               mkdir -p /tmp/shape && cd /tmp/shape
               cat > composer.json <<EOF
@@ -250,7 +250,7 @@ jobs:
               php /tmp/composer-setup.php --quiet --install-dir=/usr/local/bin --filename=composer
               rm -f /tmp/composer-setup.php
               ROOT_VERSION="${TAG_NAME#v}"
-              ROOT_VERSION="${ROOT_VERSION:-0.21.0}"
+              ROOT_VERSION="${ROOT_VERSION:-0.22.0}"
               composer config version "${ROOT_VERSION}"
               mkdir -p /tmp/alt && cd /tmp/alt
               cat > composer.json <<EOF
