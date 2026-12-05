@@ -36,6 +36,12 @@ class AzureEntraTokenClient
 
     private const ENV_TENANT_ID = 'AZURE_TENANT_ID';
 
+    private const ERR_PREFIX = 'nexus: ';
+
+    private const ERR_INVALID = 'nexus: invalid ';
+
+    private const ERR_NOT_SET = ' is not set';
+
     public function __construct(
         private readonly bool $forceStreamTransport = false,
     ) {
@@ -65,29 +71,26 @@ class AzureEntraTokenClient
      */
     public static function isValidApiAudience(string $audience): bool
     {
-        if (!str_starts_with($audience, self::API_AUDIENCE_PREFIX)) {
-            return false;
-        }
-        if (preg_match(self::PRINTABLE_ASCII_RE, $audience) !== 1) {
-            return false;
-        }
-        if (str_contains($audience, '?') || str_contains($audience, '#')) {
+        $hasPrefix = str_starts_with($audience, self::API_AUDIENCE_PREFIX);
+        $hasValidChars = preg_match(self::PRINTABLE_ASCII_RE, $audience) === 1
+            && !str_contains($audience, '?')
+            && !str_contains($audience, '#');
+
+        if (!$hasPrefix || !$hasValidChars) {
             return false;
         }
 
-        $id = rtrim(substr($audience, strlen(self::API_AUDIENCE_PREFIX)), '/');
-
-        return $id !== '';
+        return rtrim(substr($audience, strlen(self::API_AUDIENCE_PREFIX)), '/') !== '';
     }
 
     public static function validateClientId(string $raw): string
     {
         $clientId = trim($raw);
         if ($clientId === '') {
-            throw new NexusException('nexus: ' . self::ENV_CLIENT_ID . ' is not set');
+            throw new NexusException(self::ERR_PREFIX . self::ENV_CLIENT_ID . self::ERR_NOT_SET);
         }
         if (strlen($clientId) > self::MAX_ID_LENGTH || preg_match(self::PRINTABLE_ASCII_RE, $clientId) !== 1) {
-            throw new NexusException('nexus: invalid ' . self::ENV_CLIENT_ID);
+            throw new NexusException(self::ERR_INVALID . self::ENV_CLIENT_ID);
         }
 
         return $clientId;
@@ -97,7 +100,7 @@ class AzureEntraTokenClient
     {
         $tenantId = trim($raw);
         if ($tenantId === '') {
-            throw new NexusException('nexus: ' . self::ENV_TENANT_ID . ' is not set');
+            throw new NexusException(self::ERR_PREFIX . self::ENV_TENANT_ID . self::ERR_NOT_SET);
         }
         if (
             strlen($tenantId) > self::MAX_ID_LENGTH
@@ -106,7 +109,7 @@ class AzureEntraTokenClient
             || str_contains($tenantId, '..')
             || preg_match(self::TENANT_ID_RE, $tenantId) !== 1
         ) {
-            throw new NexusException('nexus: invalid ' . self::ENV_TENANT_ID);
+            throw new NexusException(self::ERR_INVALID . self::ENV_TENANT_ID);
         }
 
         return $tenantId;
@@ -120,15 +123,15 @@ class AzureEntraTokenClient
     {
         $trimmed = trim($raw);
         if ($trimmed === '') {
-            throw new NexusException('nexus: ' . self::ENV_AUTHORITY_HOST . ' is not set');
+            throw new NexusException(self::ERR_PREFIX . self::ENV_AUTHORITY_HOST . self::ERR_NOT_SET);
         }
         if (preg_match(self::PRINTABLE_ASCII_RE, $trimmed) !== 1 || str_contains($trimmed, '\\')) {
-            throw new NexusException('nexus: invalid ' . self::ENV_AUTHORITY_HOST);
+            throw new NexusException(self::ERR_INVALID . self::ENV_AUTHORITY_HOST);
         }
 
         $parts = parse_url($trimmed);
         if (!is_array($parts)) {
-            throw new NexusException('nexus: invalid ' . self::ENV_AUTHORITY_HOST . ': it does not parse as a URL');
+            throw new NexusException(self::ERR_INVALID . self::ENV_AUTHORITY_HOST . ': it does not parse as a URL');
         }
 
         self::assertAuthorityUrlShape($trimmed, $parts);
@@ -139,7 +142,7 @@ class AzureEntraTokenClient
         $isAllowedLoopback = $scheme === 'http' && $allowLoopbackHttp && self::isLoopbackHost($host);
 
         if (!$isHttps && !$isAllowedLoopback) {
-            throw new NexusException('nexus: ' . self::ENV_AUTHORITY_HOST . ' must use https');
+            throw new NexusException(self::ERR_PREFIX . self::ENV_AUTHORITY_HOST . ' must use https');
         }
 
         $port = isset($parts['port']) ? ':' . $parts['port'] : '';
@@ -342,17 +345,16 @@ class AzureEntraTokenClient
             $status = self::parseStreamStatus($rawHeaders);
             [$body, $exceeded, $timedOut] = self::readBoundedStream($stream, $deadlineNs);
 
-            if ($exceeded) {
-                return [0, '', true];
+            if ($exceeded || $timedOut) {
+                $result = [0, '', $exceeded];
+            } else {
+                $result = [$status, $body, false];
             }
-            if ($timedOut) {
-                return [0, '', false];
-            }
-
-            return [$status, $body, false];
         } finally {
             fclose($stream);
         }
+
+        return $result;
     }
 
     /**
@@ -361,49 +363,46 @@ class AzureEntraTokenClient
     private static function assertAuthorityUrlShape(string $trimmed, array $parts): void
     {
         if (isset($parts['user']) || isset($parts['pass']) || str_contains($trimmed, '@')) {
-            throw new NexusException('nexus: invalid ' . self::ENV_AUTHORITY_HOST . ': credentials in the URL are not allowed');
+            throw new NexusException(self::ERR_INVALID . self::ENV_AUTHORITY_HOST . ': credentials in the URL are not allowed');
         }
         if (isset($parts['query']) || str_contains($trimmed, '?')) {
-            throw new NexusException('nexus: invalid ' . self::ENV_AUTHORITY_HOST . ': a query string is not allowed');
+            throw new NexusException(self::ERR_INVALID . self::ENV_AUTHORITY_HOST . ': a query string is not allowed');
         }
         if (isset($parts['fragment']) || str_contains($trimmed, '#')) {
-            throw new NexusException('nexus: invalid ' . self::ENV_AUTHORITY_HOST . ': a fragment is not allowed');
+            throw new NexusException(self::ERR_INVALID . self::ENV_AUTHORITY_HOST . ': a fragment is not allowed');
         }
 
         $host = is_string($parts['host'] ?? null) ? $parts['host'] : '';
         if ($host === '') {
-            throw new NexusException('nexus: invalid ' . self::ENV_AUTHORITY_HOST . ': missing host');
+            throw new NexusException(self::ERR_INVALID . self::ENV_AUTHORITY_HOST . ': missing host');
         }
 
         $path = is_string($parts['path'] ?? null) ? $parts['path'] : '';
         if ($path !== '' && $path !== '/') {
-            throw new NexusException('nexus: invalid ' . self::ENV_AUTHORITY_HOST . ': a path is not allowed');
+            throw new NexusException(self::ERR_INVALID . self::ENV_AUTHORITY_HOST . ': a path is not allowed');
         }
     }
 
     private static function isLoopbackHost(string $host): bool
     {
         $normalized = strtolower($host);
-        if ($normalized === 'localhost') {
-            return true;
-        }
-
         if (str_starts_with($normalized, '[') && str_ends_with($normalized, ']')) {
             $normalized = substr($normalized, 1, -1);
+        }
+
+        if ($normalized === 'localhost') {
+            return true;
         }
 
         if (filter_var($normalized, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false) {
             return str_starts_with($normalized, '127.');
         }
 
-        if (filter_var($normalized, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false) {
-            $packed = @inet_pton($normalized);
-            $loopback = @inet_pton('::1');
+        $isIpv6 = filter_var($normalized, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false;
+        $packed = $isIpv6 ? @inet_pton($normalized) : false;
+        $loopback = $isIpv6 ? @inet_pton('::1') : false;
 
-            return $packed !== false && $loopback !== false && $packed === $loopback;
-        }
-
-        return false;
+        return $packed !== false && $loopback !== false && $packed === $loopback;
     }
 
     /**
@@ -429,27 +428,33 @@ class AzureEntraTokenClient
     private static function readBoundedStream($stream, int $deadlineNs): array
     {
         $body = '';
+        $exceeded = false;
+        $timedOut = false;
+
         while (!feof($stream)) {
             $remainingUs = (int) (($deadlineNs - hrtime(true)) / 1_000);
             if ($remainingUs <= 0) {
-                return ['', false, true];
+                $timedOut = true;
+                break;
             }
             stream_set_timeout($stream, intdiv($remainingUs, 1_000_000), $remainingUs % 1_000_000);
 
             $chunk = fread($stream, 8192);
             $meta = stream_get_meta_data($stream);
             if ($meta['timed_out'] === true) {
-                return ['', false, true];
+                $timedOut = true;
+                break;
             }
             if ($chunk === false || $chunk === '') {
                 break;
             }
             if (strlen($body) + strlen($chunk) > self::READ_LIMIT) {
-                return ['', true, false];
+                $exceeded = true;
+                break;
             }
             $body .= $chunk;
         }
 
-        return [$body, false, false];
+        return [$exceeded || $timedOut ? '' : $body, $exceeded, $timedOut];
     }
 }
