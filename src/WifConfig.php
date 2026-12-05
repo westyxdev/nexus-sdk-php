@@ -36,11 +36,14 @@ final class WifConfig
          * Audience requested from the provider that issues the token.
          *
          * Empty means the Nexus default, which is what a GCP trust policy
-         * expects. The Azure IMDS path requires this set to your app
-         * registration's Application ID URI (`api://<client-id>`) - Azure AD
-         * rejects the generic default, so the SDK refuses to send it. Kubernetes
-         * and AWS projected tokens carry the audience configured in the pod
-         * spec; this field is informational there.
+         * expects. For Azure, set this to your app registration's Application
+         * ID URI (`api://<client-id>`): on AKS Workload Identity (when
+         * `$AZURE_FEDERATED_TOKEN_FILE` is set) it triggers the Entra ID v2.0
+         * `client_assertion` exchange for `<audience>/.default`, while on Azure
+         * IMDS it is required as the target resource. Omitting `api://` on AKS
+         * sends the projected token file directly for backward compatibility.
+         * Kubernetes and AWS projected tokens carry the audience configured in
+         * the pod spec; this field is informational there.
          */
         public readonly string $audience = '',
     ) {

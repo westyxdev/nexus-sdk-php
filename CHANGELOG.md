@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.22.0] - 2026-12-05
+
+### Added
+
+- **Azure AKS Workload Identity Entra ID `client_assertion` exchange:** when `AZURE_FEDERATED_TOKEN_FILE` is set and `WifConfig::$audience` starts with `api://`, `WifProvider::AZURE` (including when selected via `WifProvider::AUTO`) now exchanges the projected federated JWT at `${AZURE_AUTHORITY_HOST}/${AZURE_TENANT_ID}/oauth2/v2.0/token` for an Entra ID access token scoped to `<audience>/.default`. Without an `api://` audience, the projected token file continues to be sent directly for backward compatibility.
+
+### Security & Hardening
+
+- **Entra ID token exchange validation and transport hardening:** strictly validates `audience`, `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_AUTHORITY_HOST` (HTTPS-only in production, no userinfo/query/fragment/path), and the projected OIDC token; refuses HTTP 3xx redirects so `client_assertion` is never forwarded; disables cookies; enforces a 10 s timeout and 64 KiB response cap across both `ext-curl` and pure-PHP stream transports; and redacts `client_assertion`, `access_token`, and Entra error bodies from all thrown exceptions.
+
 ## [0.21.1] - 2026-11-30
 
 ### Changed

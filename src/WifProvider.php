@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace WestyxNexus;
 
 use WestyxNexus\Exceptions\NexusException;
+use WestyxNexus\Http\AzureEntraTokenClient;
 use WestyxNexus\Http\MetadataClient;
 
 /**
@@ -158,18 +159,25 @@ enum WifProvider: string
     }
 
     /**
-     * The AKS projected token file when one is configured, otherwise an Azure
-     * IMDS managed-identity token.
+     * AKS Workload Identity when $AZURE_FEDERATED_TOKEN_FILE is set (exchanging
+     * at Entra ID's v2.0 token endpoint via client_assertion when audience is
+     * api://<client-id>, or returning the projected JWT directly otherwise),
+     * falling back to an Azure IMDS managed-identity token.
      */
     private static function fetchAzureToken(WifContext $context): string
     {
         $path = getenv('AZURE_FEDERATED_TOKEN_FILE');
         if (is_string($path) && $path !== '') {
+            $audience = $context->audience();
+            if (str_starts_with(trim($audience), AzureEntraTokenClient::API_AUDIENCE_PREFIX)) {
+                return self::fetchAzureEntraToken($context, $path, $audience);
+            }
+
             return self::readFile($path);
         }
 
         $audience = $context->audience();
-        if (!str_starts_with($audience, 'api://') || $audience === 'api://' || preg_match('/\s/', $audience) === 1) {
+        if (!AzureEntraTokenClient::isValidApiAudience($audience)) {
             throw new NexusException(
                 'nexus: the Azure IMDS path requires WifConfig::$audience set to your app '
                 . "registration's Application ID URI (api://<client-id>) with no whitespace",
@@ -192,6 +200,34 @@ enum WifProvider: string
         }
 
         return $token;
+    }
+
+    private static function fetchAzureEntraToken(WifContext $context, string $tokenPath, string $audience): string
+    {
+        if (!AzureEntraTokenClient::isValidApiAudience($audience)) {
+            throw new NexusException(
+                'nexus: the AKS Entra ID path requires WifConfig::$audience set to your app '
+                . "registration's Application ID URI (api://<client-id>) with no whitespace",
+            );
+        }
+
+        $clientId = AzureEntraTokenClient::validateClientId(self::envString('AZURE_CLIENT_ID'));
+        $tenantId = AzureEntraTokenClient::validateTenantId(self::envString('AZURE_TENANT_ID'));
+        $authorityHost = AzureEntraTokenClient::validateAuthorityHost(
+            self::envString('AZURE_AUTHORITY_HOST'),
+            $context->allowLoopbackEntraHttp(),
+        );
+
+        $assertion = AzureEntraTokenClient::validateOidcToken(self::readFile($tokenPath));
+
+        return $context->entraTokenClient()->exchange($authorityHost, $tenantId, $clientId, $audience, $assertion);
+    }
+
+    private static function envString(string $name): string
+    {
+        $value = getenv($name);
+
+        return is_string($value) ? $value : '';
     }
 
     private static function fetchGcpMetadataToken(MetadataClient $metadata, string $audience): string

@@ -123,7 +123,7 @@ final class WifProviderTest extends ClientTestCase
 
         self::assertSame(
             'azure-federated-jwt',
-            WifProvider::AZURE->fetchToken($this->wifContext(metadata: $metadata, audience: 'api://client-id')),
+            WifProvider::AZURE->fetchToken($this->wifContext(metadata: $metadata)),
         );
         self::assertSame([], $metadata->calls, 'the file is free; IMDS must not be called');
     }
