@@ -11,7 +11,7 @@ already has. A Laravel service provider and an OpenFeature provider ship inside 
 ## Package
 
 `westyx/nexus` on [Packagist](https://packagist.org/packages/westyx/nexus). PHP 8.3 or newer;
-every release is tested on 8.3, 8.4, 8.5 and 8.6. Latest release: **v0.22.0** - see the
+every release is tested on 8.3, 8.4, 8.5 and 8.6. Latest release: **v0.22.1** - see the
 [version history](https://docs.westyx.dev/sdks/php/version-history).
 
 ## Install

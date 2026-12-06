@@ -171,6 +171,7 @@ final class AzureEntraWifTest extends ClientTestCase
     public function testAutoDetectRoutesThroughEntraExchange(): void
     {
         [$url, $recordFile] = $this->startEntraServer('ok');
+        $k8sFile = $this->tempFile('wif-k8s', "k8s-sa-jwt\n");
         $tokenFile = $this->tempFile('wif-azure', "aks-auto-jwt\n");
 
         putenv("AZURE_FEDERATED_TOKEN_FILE={$tokenFile}");
@@ -181,6 +182,7 @@ final class AzureEntraWifTest extends ClientTestCase
         $context = $this->wifContext(
             audience: self::AUDIENCE,
             allowLoopbackEntraHttp: true,
+            k8sTokenPath: $k8sFile,
         );
 
         $detected = WifProvider::detect($context);

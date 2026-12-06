@@ -158,6 +158,7 @@ abstract class ClientTestCase extends TestCase
         string $audience = '',
         ?AzureEntraTokenClient $entraTokenClient = null,
         bool $allowLoopbackEntraHttp = false,
+        ?string $k8sTokenPath = null,
     ): WifContext {
         $at = $now ?? time();
 
@@ -170,6 +171,7 @@ abstract class ClientTestCase extends TestCase
             devCredentials: $devCredentials,
             entraTokenClient: $entraTokenClient,
             allowLoopbackEntraHttp: $allowLoopbackEntraHttp,
+            k8sTokenPath: $k8sTokenPath,
         );
     }
 }

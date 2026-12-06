@@ -77,7 +77,7 @@ return [
          * `auto` probes the environment in this order, every free filesystem
          * check before every network probe:
          *
-         *   kubernetes file -> aws file -> azure file -> gcp probe
+         *   aws file -> azure file -> kubernetes file -> gcp probe
          *   -> azure IMDS probe -> developer
          *
          * `developer` is last on purpose: a real cloud credential must always

@@ -40,6 +40,8 @@ final class WifContext
         private readonly ?AwsIamExchange $awsIamExchange = null,
         ?AzureEntraTokenClient $entraTokenClient = null,
         private readonly bool $allowLoopbackEntraHttp = false,
+        /** @internal test seam for overriding the Kubernetes token path */
+        private readonly ?string $k8sTokenPath = null,
     ) {
         $this->resolvedMetadata = $metadata;
         $this->resolvedDevCredentials = $devCredentials;
@@ -99,6 +101,12 @@ final class WifContext
     public function allowLoopbackEntraHttp(): bool
     {
         return $this->allowLoopbackEntraHttp;
+    }
+
+    /** @internal */
+    public function k8sTokenPath(): string
+    {
+        return $this->k8sTokenPath ?? WifProvider::DEFAULT_K8S_TOKEN_PATH;
     }
 
     /**
