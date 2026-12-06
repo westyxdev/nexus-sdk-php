@@ -290,7 +290,41 @@ final class WifProviderTest extends ClientTestCase
     public function testProbeOrderPutsDeveloperLast(): void
     {
         $order = WifProvider::probeOrder();
+        self::assertSame(
+            [WifProvider::AWS, WifProvider::AZURE, WifProvider::KUBERNETES, WifProvider::GCP, WifProvider::DEVELOPER],
+            $order,
+        );
         self::assertSame(WifProvider::DEVELOPER, end($order));
+    }
+
+    public function testAutoDetectPrefersAwsAndAzureFilesOverKubernetes(): void
+    {
+        $k8sFile = $this->tempFile('wif-k8s', 'k8s-sa-jwt');
+        $awsFile = $this->tempFile('wif-aws', 'aws-irsa-jwt');
+        $azureFile = $this->tempFile('wif-azure', 'azure-aks-jwt');
+
+        // (a) Both k8s and AWS exist -> selects aws
+        putenv("AWS_WEB_IDENTITY_TOKEN_FILE={$awsFile}");
+        putenv("AZURE_FEDERATED_TOKEN_FILE={$azureFile}");
+        $context = $this->wifContext(k8sTokenPath: $k8sFile);
+        $detectedAws = WifProvider::detect($context);
+        self::assertSame(WifProvider::AWS, $detectedAws);
+        self::assertSame('aws-irsa-jwt', $detectedAws->fetchToken($context));
+
+        // (b) Both k8s and Azure exist -> selects azure
+        putenv('AWS_WEB_IDENTITY_TOKEN_FILE');
+        $detectedAzure = WifProvider::detect($context);
+        self::assertSame(WifProvider::AZURE, $detectedAzure);
+        self::assertSame('azure-aks-jwt', $detectedAzure->fetchToken($context));
+
+        // (c) Stale AWS & Azure paths + existing k8s -> falls back to kubernetes
+        $missingDir = sys_get_temp_dir();
+        putenv('AWS_WEB_IDENTITY_TOKEN_FILE=' . $missingDir . '/nexus-wif-missing-' . uniqid());
+        putenv('AZURE_FEDERATED_TOKEN_FILE=' . $missingDir . '/nexus-wif-missing-' . uniqid());
+        self::assertTrue(WifProvider::KUBERNETES->isAvailable($context));
+        $detectedK8s = WifProvider::detect($context);
+        self::assertSame(WifProvider::KUBERNETES, $detectedK8s);
+        self::assertSame('k8s-sa-jwt', $detectedK8s->fetchToken($context));
     }
 
     private function emptyDir(): string

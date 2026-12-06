@@ -27,7 +27,7 @@ enum WifProvider: string
      */
     public const DEFAULT_AUDIENCE = 'westyx-nexus';
 
-    private const K8S_TOKEN_PATH = '/var/run/secrets/kubernetes.io/serviceaccount/token';
+    public const DEFAULT_K8S_TOKEN_PATH = '/var/run/secrets/kubernetes.io/serviceaccount/token';
 
     /** Cap on projected OIDC token files read from disk (64 KiB). */
     private const MAX_TOKEN_FILE_BYTES = 65536;
@@ -72,7 +72,7 @@ enum WifProvider: string
      */
     public static function probeOrder(): array
     {
-        return [self::KUBERNETES, self::AWS, self::AZURE, self::GCP, self::DEVELOPER];
+        return [self::AWS, self::AZURE, self::KUBERNETES, self::GCP, self::DEVELOPER];
     }
 
     /**
@@ -80,14 +80,14 @@ enum WifProvider: string
      */
     public static function detect(WifContext $context): self
     {
-        if (is_file(self::K8S_TOKEN_PATH)) {
-            return self::KUBERNETES;
-        }
         if (self::envFileExists('AWS_WEB_IDENTITY_TOKEN_FILE')) {
             return self::AWS;
         }
         if (self::envFileExists('AZURE_FEDERATED_TOKEN_FILE')) {
             return self::AZURE;
+        }
+        if (is_file($context->k8sTokenPath())) {
+            return self::KUBERNETES;
         }
         if (self::probeGcpMetadata($context->metadata())) {
             return self::GCP;
@@ -110,7 +110,7 @@ enum WifProvider: string
     public function isAvailable(WifContext $context): bool
     {
         return match ($this) {
-            self::KUBERNETES => is_file(self::K8S_TOKEN_PATH),
+            self::KUBERNETES => is_file($context->k8sTokenPath()),
             self::AWS => self::envFileExists('AWS_WEB_IDENTITY_TOKEN_FILE'),
             self::GCP => self::probeGcpMetadata($context->metadata()),
             self::AZURE => self::envFileExists('AZURE_FEDERATED_TOKEN_FILE')
@@ -140,7 +140,7 @@ enum WifProvider: string
     public function fetchToken(WifContext $context): string
     {
         return match ($this) {
-            self::KUBERNETES => self::readFile(self::K8S_TOKEN_PATH),
+            self::KUBERNETES => self::readFile($context->k8sTokenPath()),
             self::AWS => self::readFile(
                 getenv('AWS_WEB_IDENTITY_TOKEN_FILE') ?: throw new NexusException('AWS_WEB_IDENTITY_TOKEN_FILE not set'),
             ),
