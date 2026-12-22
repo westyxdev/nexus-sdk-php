@@ -18,6 +18,44 @@ final class CurlSseTransport implements SseTransport
     /** Cap on a non-200 body kept for diagnostics. */
     private const ERROR_BODY_LIMIT = 4096;
 
+    /** @var \WeakMap<self, ?string> keeps proxyUrl out of var_export */
+    private static \WeakMap $proxyUrls;
+
+    public function __construct(
+        #[\SensitiveParameter]
+        ?string $proxyUrl = null,
+        private readonly ?string $caFile = null,
+    ) {
+        self::$proxyUrls ??= new \WeakMap();
+        self::$proxyUrls[$this] = $proxyUrl;
+    }
+
+    public function __clone(): void
+    {
+        throw new \LogicException('nexus: CurlSseTransport cannot be cloned');
+    }
+
+    /** @return array<string, mixed> */
+    public function __debugInfo(): array
+    {
+        return [
+            'proxyUrl' => \WestyxNexus\NexusConfig::redactUrlUserinfo(self::$proxyUrls[$this]),
+            'caFile' => $this->caFile,
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    public function __serialize(): array
+    {
+        return $this->__debugInfo();
+    }
+
+    /** @param array<string, mixed> $data */
+    public function __unserialize(array $data): void
+    {
+        throw new \LogicException('nexus: CurlSseTransport cannot be unserialized');
+    }
+
     public function isAvailable(): bool
     {
         return \extension_loaded('curl');
@@ -55,7 +93,7 @@ final class CurlSseTransport implements SseTransport
         $firstChunk = true;
         $pendingCr = false;
 
-        curl_setopt_array($handle, [
+        $options = [
             CURLOPT_URL => $url,
             CURLOPT_HTTPHEADER => $headerLines,
             CURLOPT_RETURNTRANSFER => false,
@@ -90,7 +128,23 @@ final class CurlSseTransport implements SseTransport
 
                 return self::consumeEventChunk($chunk, $buffer, $firstChunk, $pendingCr, $failure, $onLine);
             },
-        ]);
+        ];
+
+        $proxyUrl = self::$proxyUrls[$this];
+        if ($proxyUrl !== null) {
+            curl_setopt($handle, CURLOPT_PROXY, $proxyUrl);
+            // @phpstan-ignore argument.type (PHPStan stub over-restricts CURLOPT_NOPROXY to non-empty-string; '' disables env NO_PROXY)
+            curl_setopt($handle, CURLOPT_NOPROXY, '');
+            curl_setopt($handle, CURLOPT_HTTPPROXYTUNNEL, true);
+            if (\defined('CURLOPT_SUPPRESS_CONNECT_HEADERS')) {
+                curl_setopt($handle, CURLOPT_SUPPRESS_CONNECT_HEADERS, true);
+            }
+        }
+        if ($this->caFile !== null && $this->caFile !== '') {
+            curl_setopt($handle, CURLOPT_CAINFO, $this->caFile);
+        }
+
+        curl_setopt_array($handle, $options);
 
         $ok = curl_exec($handle);
         $errno = curl_errno($handle);

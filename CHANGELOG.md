@@ -1,5 +1,22 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- **Closed-network HTTP/1.1 `CONNECT` proxy (`wxnet`) and custom Root CA support:** added `closedNetwork` (`WESTYX_CLOSED_NETWORK`), `proxyPort` (`WESTYX_PROXY_PORT`, default `24790`), `proxyUrl` (`WESTYX_PROXY_URL`), and `caCertFile` (`WESTYX_CA_CERT`) to `NexusConfig`, `config/nexus.php`, and `NexusServiceProvider` with strict ADR 0010 per-field precedence.
+- **Custom Root CA augmentation (`CaBundleBuilder`):** merges the default system CA bundle with `caCertFile` into a verified content-hashed `0600` file inside a per-UID `0700` directory (`sys_get_temp_dir() . '/westyx-nexus-ca-' . posix_geteuid()`), failing closed on symlinks, ownership/mode mismatches, content hash tampering, missing system CA bundle, or missing `ext-posix` (listed in `composer.json` `suggest`).
+- **Dual HTTP stack wiring:** routes auto-discovered Guzzle (`'proxy'`, `'curl' => [CURLOPT_NOPROXY => '']`, `'verify'`), auto-discovered Symfony `Psr18Client` (`'proxy'`, `'no_proxy' => ''`, `'cafile'`), and `CurlSseTransport` (`CURLOPT_PROXY`, `CURLOPT_NOPROXY => ''`, `CURLOPT_HTTPPROXYTUNNEL => true`, `CURLOPT_SUPPRESS_CONNECT_HEADERS => true`, `CURLOPT_CAINFO`) while keeping `MetadataClient` and `AzureEntraTokenClient` isolated.
+
+### Changed
+
+- **Fail-closed guard for injected clients:** passing a custom PSR-18 `ClientInterface` or `SseTransport` (or auto-discovering an unsupported PSR-18 client) alongside an active resolved proxy or `caCertFile` now throws `\InvalidArgumentException`. Note that `westyx dev run` injects `WESTYX_CLOSED_NETWORK=true`, which fails fast on apps injecting a custom HTTP client or `SseTransport`.
+
+### Security & Hardening
+
+- **Proxy URL validation and redaction:** enforces `http://` only with a non-empty host, rejects userinfo, paths (other than `/`), query strings, fragments, backslashes, and control characters, stores `proxyUrl` in a static `WeakMap`, and never echoes raw userinfo in exception messages, traces, `__debugInfo()`, `print_r()`, `serialize()`, or `var_export()`.
+- **HTTPS endpoint invariant:** proxy mode requires an `https://` `baseUrl` and rejects non-`https://` endpoints (including loopback `http://`).
+
 ## [0.22.1] - 2026-12-06
 
 ### Fixed

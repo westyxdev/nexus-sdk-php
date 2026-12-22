@@ -23,6 +23,7 @@ use WestyxNexus\Exceptions\NexusTenantDeletedException;
 use WestyxNexus\Exceptions\NexusTokenSourceException;
 use WestyxNexus\Exceptions\NexusUnauthorizedException;
 use WestyxNexus\Http\BodyReader;
+use WestyxNexus\Http\CaBundleBuilder;
 use WestyxNexus\Http\CurlSseTransport;
 use WestyxNexus\Http\ResponseMapper;
 use WestyxNexus\Http\SseTransport;
@@ -199,11 +200,30 @@ class NexusClient
             throw new \InvalidArgumentException('nexus: apiKey or wif must be configured');
         }
 
-        $transport = Transport::discover($config->baseUrl, $http, $requestFactory, $streamFactory);
+        $proxyUrl = $config->proxyUrl();
+        $caCertFile = $config->caCertFile;
+        $hasClosedNetworkOverrides = $proxyUrl !== null || $caCertFile !== null;
+
+        if ($hasClosedNetworkOverrides && ($http !== null || $sseTransport !== null)) {
+            throw new \InvalidArgumentException(
+                'nexus: cannot inject a custom HTTP client or SseTransport when closed-network proxy or caCertFile is active',
+            );
+        }
+
+        $mergedCaFile = $caCertFile !== null ? CaBundleBuilder::buildMergedBundle($caCertFile) : null;
+
+        $transport = Transport::discover(
+            $config->baseUrl,
+            $http,
+            $requestFactory,
+            $streamFactory,
+            $proxyUrl,
+            $mergedCaFile,
+        );
         $client = new self(
             $config,
             $transport,
-            $sseTransport ?? new CurlSseTransport(),
+            $sseTransport ?? new CurlSseTransport($proxyUrl, $mergedCaFile),
             $requestFactory,
             $streamFactory,
         );
