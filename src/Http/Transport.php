@@ -118,47 +118,13 @@ final class Transport
         ?string $caFile = null,
     ): ClientInterface {
         $className = \get_class($client);
-        if (
-            str_starts_with($className, 'Symfony\\Component\\HttpClient\\')
-            && str_ends_with($className, '\\Psr18Client')
-            && method_exists($client, 'withOptions')
-        ) {
-            $options = [
-                'max_redirects' => 0,
-                'timeout' => self::DEFAULT_TIMEOUT_SECONDS,
-            ];
-            if ($proxyUrl !== null) {
-                $options['proxy'] = $proxyUrl;
-                $options['no_proxy'] = '';
-            }
-            if ($caFile !== null) {
-                $options['cafile'] = $caFile;
-            }
-            /** @var callable(array<string, mixed>): mixed $withOptions */
-            $withOptions = [$client, 'withOptions'];
-            $hardened = $withOptions($options);
-            if ($hardened instanceof ClientInterface) {
-                return $hardened;
-            }
+        $symfony = self::hardenSymfonyClient($client, $className, $proxyUrl, $caFile);
+        if ($symfony !== null) {
+            return $symfony;
         }
 
         if ($client instanceof GuzzleClient) {
-            $options = [
-                'allow_redirects' => false,
-                'timeout' => self::DEFAULT_TIMEOUT_SECONDS,
-                'connect_timeout' => self::DEFAULT_CONNECT_TIMEOUT_SECONDS,
-            ];
-            if ($proxyUrl !== null) {
-                $options['proxy'] = $proxyUrl;
-                if (\defined('CURLOPT_NOPROXY')) {
-                    $options['curl'] = [CURLOPT_NOPROXY => ''];
-                }
-            }
-            if ($caFile !== null) {
-                $options['verify'] = $caFile;
-            }
-
-            return new GuzzleClient($options);
+            return self::hardenGuzzleClient($proxyUrl, $caFile);
         }
 
         if ($proxyUrl !== null || $caFile !== null) {
@@ -170,6 +136,63 @@ final class Transport
         }
 
         return $client;
+    }
+
+    private static function hardenSymfonyClient(
+        ClientInterface $client,
+        string $className,
+        #[\SensitiveParameter]
+        ?string $proxyUrl,
+        ?string $caFile,
+    ): ?ClientInterface {
+        if (
+            !str_starts_with($className, 'Symfony\\Component\\HttpClient\\')
+            || !str_ends_with($className, '\\Psr18Client')
+            || !method_exists($client, 'withOptions')
+        ) {
+            return null;
+        }
+
+        $options = [
+            'max_redirects' => 0,
+            'timeout' => self::DEFAULT_TIMEOUT_SECONDS,
+        ];
+        if ($proxyUrl !== null) {
+            $options['proxy'] = $proxyUrl;
+            $options['no_proxy'] = '';
+        }
+        if ($caFile !== null) {
+            $options['cafile'] = $caFile;
+        }
+
+        /** @var callable(array<string, mixed>): mixed $withOptions */
+        $withOptions = [$client, 'withOptions'];
+        $hardened = $withOptions($options);
+
+        return $hardened instanceof ClientInterface ? $hardened : null;
+    }
+
+    private static function hardenGuzzleClient(
+        #[\SensitiveParameter]
+        ?string $proxyUrl,
+        ?string $caFile,
+    ): GuzzleClient {
+        $options = [
+            'allow_redirects' => false,
+            'timeout' => self::DEFAULT_TIMEOUT_SECONDS,
+            'connect_timeout' => self::DEFAULT_CONNECT_TIMEOUT_SECONDS,
+        ];
+        if ($proxyUrl !== null) {
+            $options['proxy'] = $proxyUrl;
+            if (\defined('CURLOPT_NOPROXY')) {
+                $options['curl'] = [CURLOPT_NOPROXY => ''];
+            }
+        }
+        if ($caFile !== null) {
+            $options['verify'] = $caFile;
+        }
+
+        return new GuzzleClient($options);
     }
 
     /** The normalised base URL, without a trailing slash. */
