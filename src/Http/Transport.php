@@ -72,6 +72,9 @@ final class Transport
         ?ClientInterface $client = null,
         ?RequestFactoryInterface $requestFactory = null,
         ?StreamFactoryInterface $streamFactory = null,
+        #[\SensitiveParameter]
+        ?string $proxyUrl = null,
+        ?string $caFile = null,
     ): self {
         $discoveredClient = $client === null;
 
@@ -89,8 +92,14 @@ final class Transport
             );
         }
 
+        if (!$discoveredClient && ($proxyUrl !== null || $caFile !== null)) {
+            throw new \InvalidArgumentException(
+                'nexus: cannot inject a custom PSR-18 client when closed-network proxy or custom Root CA is active',
+            );
+        }
+
         if ($discoveredClient) {
-            $client = self::hardenDiscoveredClient($client);
+            $client = self::hardenDiscoveredClient($client, $proxyUrl, $caFile);
         }
 
         return new self($client, $requestFactory, $streamFactory, $baseUrl);
@@ -99,33 +108,65 @@ final class Transport
     /**
      * Disable redirects and apply finite timeouts on auto-discovered clients so
      * zero-config consumers do not replay credentials across 3xx redirects or
-     * hang indefinitely on stalled connections.
+     * hang indefinitely on stalled connections. When closed-network proxy or
+     * custom CA settings are active, unsupported clients fail closed.
      */
-    private static function hardenDiscoveredClient(ClientInterface $client): ClientInterface
-    {
+    private static function hardenDiscoveredClient(
+        ClientInterface $client,
+        #[\SensitiveParameter]
+        ?string $proxyUrl = null,
+        ?string $caFile = null,
+    ): ClientInterface {
         $className = \get_class($client);
         if (
             str_starts_with($className, 'Symfony\\Component\\HttpClient\\')
             && str_ends_with($className, '\\Psr18Client')
             && method_exists($client, 'withOptions')
         ) {
-            /** @var callable(array<string, mixed>): mixed $withOptions */
-            $withOptions = [$client, 'withOptions'];
-            $hardened = $withOptions([
+            $options = [
                 'max_redirects' => 0,
                 'timeout' => self::DEFAULT_TIMEOUT_SECONDS,
-            ]);
+            ];
+            if ($proxyUrl !== null) {
+                $options['proxy'] = $proxyUrl;
+                $options['no_proxy'] = '';
+            }
+            if ($caFile !== null) {
+                $options['cafile'] = $caFile;
+            }
+            /** @var callable(array<string, mixed>): mixed $withOptions */
+            $withOptions = [$client, 'withOptions'];
+            $hardened = $withOptions($options);
             if ($hardened instanceof ClientInterface) {
                 return $hardened;
             }
         }
 
         if ($client instanceof GuzzleClient) {
-            return new GuzzleClient([
+            $options = [
                 'allow_redirects' => false,
                 'timeout' => self::DEFAULT_TIMEOUT_SECONDS,
                 'connect_timeout' => self::DEFAULT_CONNECT_TIMEOUT_SECONDS,
-            ]);
+            ];
+            if ($proxyUrl !== null) {
+                $options['proxy'] = $proxyUrl;
+                if (\defined('CURLOPT_NOPROXY')) {
+                    $options['curl'] = [CURLOPT_NOPROXY => ''];
+                }
+            }
+            if ($caFile !== null) {
+                $options['verify'] = $caFile;
+            }
+
+            return new GuzzleClient($options);
+        }
+
+        if ($proxyUrl !== null || $caFile !== null) {
+            throw new \InvalidArgumentException(
+                'nexus: discovered PSR-18 client ' . $className
+                . ' does not support closed-network proxy or custom Root CA configuration; '
+                . 'install guzzlehttp/guzzle or symfony/http-client',
+            );
         }
 
         return $client;

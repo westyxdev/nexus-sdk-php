@@ -48,6 +48,33 @@ return [
     'log_sync_errors' => env('NEXUS_LOG_SYNC_ERRORS', true),
 
     /*
+     * Closed-network HTTP/1.1 CONNECT proxy (wxnet-sidecar). Null defers to
+     * WESTYX_CLOSED_NETWORK in NexusConfig so explicit config vs. environment
+     * precedence matches the rest of the SDK. Setting proxy_url implicitly
+     * enables proxy mode unless closed_network is explicitly false (conflict).
+     */
+    'closed_network' => null,
+
+    /*
+     * Loopback proxy port (1..65535; null defers to WESTYX_PROXY_PORT or 24790).
+     * Validated even when proxy mode is disabled.
+     */
+    'proxy_port' => null,
+
+    /*
+     * Full http:// proxy URL override (e.g. http://wxnet-sidecar:24790; null
+     * defers to WESTYX_PROXY_URL). Must use http:// with no userinfo, path,
+     * query string, or fragment.
+     */
+    'proxy_url' => null,
+
+    /*
+     * Path to a custom Root CA PEM file augmenting the default system CA
+     * bundle (null defers to WESTYX_CA_CERT).
+     */
+    'ca_cert_file' => null,
+
+    /*
      * Live updates (NexusClient::connectStream), for queue workers and console
      * commands. Not used by ordinary HTTP requests.
      */

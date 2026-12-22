@@ -30,6 +30,7 @@
   "suggest": {
     "guzzlehttp/guzzle": "A PSR-18 HTTP client implementation. Any PSR-18 client works - install one if your project does not already provide one.",
     "ext-curl": "Required only for the SSE live-update stream (NexusClient::connectStream). Every other operation works without it.",
+    "ext-posix": "Required only when augmenting default roots with a custom Root CA bundle (caCertFile / WESTYX_CA_CERT) so the merged bundle lives in a verified per-UID 0700 directory.",
     "aws/aws-sdk-php": "Required only for the aws_iam WIF provider (SigV4-signed STS GetCallerIdentity). Install with: composer require aws/aws-sdk-php",
     "illuminate/support": "Required only for the Laravel service provider (WestyxNexus\\Laravel\\NexusServiceProvider), which Laravel auto-discovers.",
     "open-feature/sdk": "Required only for the OpenFeature provider (WestyxNexus\\OpenFeature\\NexusProvider). Install with: composer require open-feature/sdk"

@@ -81,6 +81,10 @@ class NexusServiceProvider extends ServiceProvider implements DeferrableProvider
             sseConnectTimeout: self::cfgInt($config, 'nexus.sse.connect_timeout', 10),
             sseIdleTimeout: self::cfgInt($config, 'nexus.sse.idle_timeout', 60),
             logSyncErrors: self::cfgBool($config, 'nexus.log_sync_errors', true),
+            closedNetwork: self::cfgNullableBool($config, 'nexus.closed_network'),
+            proxyPort: self::cfgNullableInt($config, 'nexus.proxy_port'),
+            proxyUrl: self::cfgNullableString($config, 'nexus.proxy_url'),
+            caCertFile: self::cfgNullableString($config, 'nexus.ca_cert_file'),
         );
     }
 
@@ -92,6 +96,48 @@ class NexusServiceProvider extends ServiceProvider implements DeferrableProvider
         return is_string($value) ? $value : $default;
     }
 
+    /** Read an optional string config value, returning null when unset or empty after trim. */
+    private static function cfgNullableString(Repository $config, string $key): ?string
+    {
+        $value = $config->get($key);
+        if ($value === null) {
+            return null;
+        }
+        if (!is_string($value)) {
+            $type = get_debug_type($value);
+
+            throw new \InvalidArgumentException("nexus: {$key} must be a string or null (got {$type})");
+        }
+        if (preg_match('/[\x00-\x08\x0A-\x1F\x7F]/', $value) === 1) {
+            throw new \InvalidArgumentException("nexus: {$key} contains invalid characters");
+        }
+        $trimmed = trim($value);
+
+        return $trimmed === '' ? null : $trimmed;
+    }
+
+    /** Read an optional int config value, rejecting non-integer values by name. */
+    private static function cfgNullableInt(Repository $config, string $key): ?int
+    {
+        $value = $config->get($key);
+        if ($value === null || (is_string($value) && trim($value) === '')) {
+            return null;
+        }
+
+        return self::parseInt($value, $key);
+    }
+
+    /** Read an optional boolean config value, returning null when unset or empty after trim. */
+    private static function cfgNullableBool(Repository $config, string $key): ?bool
+    {
+        $value = $config->get($key);
+        if ($value === null || (is_string($value) && trim($value) === '')) {
+            return null;
+        }
+
+        return self::parseBool($value, $key);
+    }
+
     /** Read an int config value; reject invalid non-integer values by name instead of silently coercing. */
     private static function cfgInt(Repository $config, string $key, int $default): int
     {
@@ -99,6 +145,12 @@ class NexusServiceProvider extends ServiceProvider implements DeferrableProvider
         if ($value === null || $value === '') {
             return $default;
         }
+
+        return self::parseInt($value, $key);
+    }
+
+    private static function parseInt(mixed $value, string $key): int
+    {
         if (is_int($value)) {
             return $value;
         }
